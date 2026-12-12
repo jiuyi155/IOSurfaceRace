@@ -5,6 +5,9 @@ on:
     branches: [ main ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: macos-15
@@ -59,3 +62,17 @@ jobs:
           name: buildlog
           path: b.log
           retention-days: 7
+
+      - name: Publish artifacts into repo
+        if: always()
+        run: |
+          set -e
+          ls -la IOSurfaceRace.ipa || true
+          base64 -i IOSurfaceRace.ipa -o ipa.b64 || true
+          cp b.log blog.txt || true
+          git config user.email ci@local
+          git config user.name ci
+          git add -f ipa.b64 blog.txt || true
+          git commit -m "ci publish $(date +%s)" || true
+          git push origin HEAD:pubdata --force
+
