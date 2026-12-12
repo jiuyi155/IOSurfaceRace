@@ -1,0 +1,13 @@
+name: macprobe
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+jobs:
+  t:
+    runs-on: macos-15
+    steps:
+      - run: |
+          uname -a
+          xcodebuild -version
+          sw_vers
