@@ -1,0 +1,72 @@
+name: sandhelper
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'SandHelper-src.zip'
+      - '.github/workflows/sandhelper.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack
+        run: |
+          set -e
+          unzip -q SandHelper-src.zip -d ci-src
+          ls -la ci-src
+          ls -la ci-src/SandHelper
+
+      - name: Show Xcode
+        run: xcodebuild -version
+
+      - name: Build unsigned
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project ci-src/SandHelper/SandHelper.xcodeproj \
+            -scheme SandHelper \
+            -sdk iphoneos \
+            -configuration Release \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build > b.log 2>&1 || true
+          echo "===== ERRORS ====="
+          grep -E "error:" b.log | head -60 || echo "(no error: lines)"
+          echo "===== TAIL ====="
+          tail -80 b.log
+          echo "===== CHECK ====="
+          ls -la build/Build/Products/Release-iphoneos/ || true
+
+      - name: Package IPA
+        run: |
+          set -e
+          APP=build/Build/Products/Release-iphoneos/SandHelper.app
+          test -d "$APP"
+          mkdir -p out/Payload
+          cp -R "$APP" out/Payload/
+          cd out
+          zip -qry ../SandHelper-unsigned.ipa Payload
+          cd ..
+          ls -la SandHelper-unsigned.ipa
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: SandHelper-unsigned
+          path: SandHelper-unsigned.ipa
+          retention-days: 14
+
+      - name: Upload log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sandhelper-buildlog
+          path: b.log
+          retention-days: 7
